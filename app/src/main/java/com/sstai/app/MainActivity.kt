@@ -78,6 +78,25 @@ private fun SstAiScreen() {
         status = "Сообщение обработано локально"
     }
 
+    val speechLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                .orEmpty()
+            if (spoken.isNotBlank()) {
+                input = if (input.isBlank()) spoken else "$input $spoken"
+                status = "Речь распознана. Нажмите «Отправить»."
+            } else {
+                status = "Речь не распознана. Попробуйте ещё раз."
+            }
+        } else {
+            status = "Голосовой ввод отменён."
+        }
+    }
+
     fun startSpeechRecognition() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(
@@ -98,25 +117,6 @@ private fun SstAiScreen() {
                 "Проверьте приложение Google и сервис распознавания речи.",
                 Toast.LENGTH_LONG
             ).show()
-        }
-    }
-
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val spoken = result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-                .orEmpty()
-            if (spoken.isNotBlank()) {
-                input = if (input.isBlank()) spoken else "$input $spoken"
-                status = "Речь распознана. Нажмите «Отправить»."
-            } else {
-                status = "Речь не распознана. Попробуйте ещё раз."
-            }
-        } else {
-            status = "Голосовой ввод отменён."
         }
     }
 
