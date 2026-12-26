@@ -1,240 +1,168 @@
 package com.sstai.app
 
-import android.Manifest
-import android.app.Activity
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
-import android.speech.RecognizerIntent
-import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import java.util.Locale
+import androidx.compose.ui.unit.sp
+
+private val Night = Color(0xFF07111F)
+private val Panel = Color(0xFF101F33)
+private val Cyan = Color(0xFF45D6E8)
+private val Muted = Color(0xFF9FB2C8)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { SstAiScreen() }
+        setContent { SstAiApp() }
     }
 }
 
 @Composable
-private fun SstAiScreen() {
-    val context = LocalContext.current
-    var input by rememberSaveable { mutableStateOf("") }
-    var status by rememberSaveable { mutableStateOf("Готов к работе") }
-    val messages = remember {
-        mutableStateListOf(
-            false to "Привет! Я SST AI. Напиши сообщение или нажми «Голос»."
-        )
-    }
-    val listState = rememberLazyListState()
-
-    fun sendMessage() {
-        val text = input.trim()
-        if (text.isEmpty()) {
-            status = "Сначала напиши сообщение."
-            return
-        }
-        messages.add(true to text)
-        input = ""
-        messages.add(false to demoReply(text))
-        status = "Сообщение обработано локально"
-    }
-
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val spoken = result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-                .orEmpty()
-            if (spoken.isNotBlank()) {
-                input = if (input.isBlank()) spoken else "$input $spoken"
-                status = "Речь распознана. Нажмите «Отправить»."
-            } else {
-                status = "Речь не распознана. Попробуйте ещё раз."
-            }
-        } else {
-            status = "Голосовой ввод отменён."
-        }
-    }
-
-    fun startSpeechRecognition() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(
-                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-            )
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Говорите...")
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        }
-        try {
-            speechLauncher.launch(intent)
-            status = "Слушаю..."
-        } catch (_: Exception) {
-            status = "На телефоне нет доступного сервиса распознавания речи."
-            Toast.makeText(
-                context,
-                "Проверьте приложение Google и сервис распознавания речи.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) startSpeechRecognition()
-        else status = "Разрешение на микрофон не выдано. Можно писать текстом."
-    }
-
-    fun requestMicrophoneAndListen() {
-        when {
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED -> startSpeechRecognition()
-            else -> permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
-    }
+fun SstAiApp() {
+    var language by remember { mutableStateOf("Русский") }
+    var tab by remember { mutableStateOf("Главная") }
+    var input by remember { mutableStateOf("") }
+    var messages by remember { mutableStateOf(listOf("SST AI готов к работе. Напиши сообщение.")) }
+    val languages = listOf("Русский", "Кыргызча", "English", "中文")
+    val tabs = listOf("Главная", "Чат", "Перевод", "Настройки")
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFF42C8FF),
-        background = Color(0xFF080D18),
-        surface = Color(0xFF111B2B)
+        background = Night, surface = Panel, primary = Cyan,
+        onPrimary = Night, onBackground = Color.White, onSurface = Color.White
     )) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF080D18)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .imePadding()
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = "SST AI",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = Color(0xFF42C8FF)
-                )
-                Text("Личный голосовой помощник", color = Color.LightGray)
-                Spacer(Modifier.height(8.dp))
-                Text(status, color = Color(0xFF9DB3C9))
-                Spacer(Modifier.height(12.dp))
-
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    state = listState,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    itemsIndexed(messages) { _, message ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (message.first)
-                                Arrangement.End else Arrangement.Start
+        Surface(Modifier.fillMaxSize(), color = Night) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(46.dp).background(Cyan.copy(alpha = .15f), CircleShape), contentAlignment = Alignment.Center) {
+                        Text("✦", color = Cyan, fontSize = 27.sp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("SST AI", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        Text("ТВОЙ УМНЫЙ ПОМОЩНИК", fontSize = 10.sp, color = Muted, letterSpacing = 1.5.sp)
+                    }
+                    Text("● ONLINE", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("Язык интерфейса", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(7.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    languages.forEach { item ->
+                        val active = language == item
+                        Box(
+                            Modifier.weight(1f).background(if (active) Cyan.copy(alpha = .20f) else Panel, RoundedCornerShape(11.dp))
+                                .clickable { language = item }.padding(vertical = 11.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Surface(
-                                color = if (message.first) Color(0xFF123B59)
-                                else Color(0xFF172438),
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Text(
-                                    text = message.second,
-                                    color = Color.White,
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.88f)
-                                        .padding(12.dp)
-                                )
-                            }
+                            Text(item, color = if (active) Cyan else Muted, fontSize = 10.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
                         }
                     }
                 }
+                Spacer(Modifier.height(20.dp))
 
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { input = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Напишите сообщение") },
-                    maxLines = 4
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = { requestMicrophoneAndListen() },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Голос") }
-                    Button(
-                        onClick = { sendMessage() },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Отправить") }
+                when (tab) {
+                    "Главная" -> {
+                        Text("Добро пожаловать!", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("Чем займёмся сегодня?", color = Muted, fontSize = 14.sp)
+                        Spacer(Modifier.height(16.dp))
+                        Card(Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("✦", color = Cyan, fontSize = 42.sp)
+                                Text("SST AI", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Text("Твой персональный цифровой помощник", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                        FeatureCard("✧", "Умный чат", "Общение с помощником", Modifier.clickable { tab = "Чат" })
+                        FeatureCard("◉", "Голосовой помощник", "Голосовые функции — следующий этап", Modifier.clickable { tab = "Чат" })
+                        FeatureCard("文", "Переводчик", "Русский · Кыргызский · English · 中文", Modifier.clickable { tab = "Перевод" })
+                        FeatureCard("⚙", "Настройки", "Язык и параметры приложения", Modifier.clickable { tab = "Настройки" })
+                        Spacer(Modifier.weight(1f))
+                        Text("Демо-версия: настоящий ИИ ещё не подключён.", color = Muted, fontSize = 11.sp)
+                    }
+                    "Чат" -> {
+                        Text("Чат SST AI", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(10.dp))
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(messages) { line ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                                    Text(line, Modifier.padding(14.dp), color = Color.White, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(input, { input = it }, Modifier.weight(1f),
+                                placeholder = { Text("Напиши сообщение…") }, singleLine = true)
+                            Spacer(Modifier.width(7.dp))
+                            Button(onClick = {
+                                if (input.isNotBlank()) {
+                                    messages = messages + "Вы: $input" + "Это демонстрационный режим. Настоящий ИИ подключим отдельно."
+                                    input = ""
+                                }
+                            }) { Text("➤") }
+                        }
+                    }
+                    "Перевод" -> {
+                        Text("Переводчик", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Text("Русский • Кыргызский • English • 中文", color = Muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(18.dp))
+                        Text("Раздел подготовлен. Для настоящего перевода нужно подключить переводной сервис.", fontSize = 15.sp)
+                    }
+                    else -> {
+                        Text("Настройки", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(12.dp))
+                        Text("Выбранный язык: $language")
+                        Text("Версия: демонстрационная сборка SST AI", color = Muted)
+                    }
+                }
+
+                if (tab != "Главная" && tab != "Чат") Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly) {
+                    tabs.forEach { item ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable { tab = item }.padding(horizontal = 4.dp)) {
+                            Text(when (item) { "Главная" -> "⌂"; "Чат" -> "✧"; "Перевод" -> "文"; else -> "⚙" },
+                                color = if (tab == item) Cyan else Muted, fontSize = 20.sp)
+                            Text(item, color = if (tab == item) Cyan else Muted, fontSize = 10.sp)
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-private fun demoReply(message: String): String {
-    val text = message.lowercase(Locale.ROOT)
-    return when {
-        text.contains("привет") || text.contains("салам") ->
-            "Привет! Чем могу помочь?"
-        text.contains("время") || text.contains("который час") ->
-            "Я пока работаю в демонстрационном режиме и не получаю точное время."
-        text.contains("перевод") ->
-            "Напиши текст и укажи, на какой язык его перевести."
-        text.contains("помоги") ->
-            "Конечно. Опиши задачу подробнее, и я постараюсь подсказать."
-        else ->
-            "Я получил сообщение: «$message». Сейчас SST AI работает в локальном демонстрационном режиме. Для умных ответов нужно отдельно подключить ИИ-сервис."
+@Composable
+private fun FeatureCard(symbol: String, title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Card(Modifier.fillMaxWidth().padding(bottom = 9.dp).then(modifier),
+        colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp)) {
+        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).background(Cyan.copy(alpha = .13f), RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center) {
+                Text(symbol, color = Cyan, fontSize = 21.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(subtitle, color = Muted, fontSize = 11.sp)
+            }
+        }
     }
 }
